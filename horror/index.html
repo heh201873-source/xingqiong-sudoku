@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#090a12" />
+    <meta name="description" content="一段关于十三楼、失真的镜子与凌晨雨声的互动恐怖短篇。" />
+    <title>十三楼没有住户 · 午夜互动短篇</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22><rect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%23090a12%22/><text x=%2232%22 y=%2246%22 text-anchor=%22middle%22 font-size=%2242%22 fill=%22%23d7b58a%22>13</text></svg>" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="grain" aria-hidden="true"></div>
+    <main class="game-shell">
+      <header class="topbar">
+        <a class="back-link" href="../" aria-label="返回星穹数独">← <span>星穹数独</span></a>
+        <div class="chapter-mark"><span class="live-dot"></span> 夜班记录 <span class="record-time">02:17</span></div>
+        <button class="sound-toggle" id="soundButton" aria-label="开启环境音">♫<span>声音关</span></button>
+      </header>
+
+      <section class="scene-card">
+        <div class="scene-heading">
+          <div class="chapter-label" id="chapterLabel">未归档的录音 · 01</div>
+          <div class="scene-title-row">
+            <h1 id="sceneTitle">十三楼没有住户</h1>
+            <button class="journal-button" id="journalButton" aria-label="打开线索记录">
+              <span>▤</span><small>记录 <b id="clueCount">0</b></small>
+            </button>
+          </div>
+        </div>
+
+        <div class="scene-art art-lift" id="sceneArt" aria-hidden="true">
+          <div class="art-haze"></div>
+          <div class="ceiling-light"></div>
+          <div class="art-door"><div class="door-seam"></div><div class="door-glint"></div></div>
+          <div class="floor-shadow"></div>
+          <div class="art-display"><span id="artDisplay">13</span><i></i></div>
+          <div class="art-silhouette"><i></i><b></b></div>
+          <div class="art-caption" id="artCaption">电梯正在上行</div>
+          <div class="art-vignette"></div>
+        </div>
+
+        <div class="narrative-panel">
+          <div class="narrative-topline"><span class="narrative-dot"></span><span id="narrativeLabel">录音转写中</span></div>
+          <p id="narrativeText"></p>
+          <p class="response-line" id="responseLine" aria-live="polite"></p>
+        </div>
+
+        <div class="choice-header"><span>你要怎么做？</span><span class="choice-hint">选择会留下痕迹</span></div>
+        <div class="choices" id="choices"></div>
+      </section>
+
+      <footer class="footer-row">
+        <span class="progress-label"><i></i> 录音 <b id="progressText">1 / 5</b></span>
+        <span class="footer-note">建议戴上耳机 · 没有突然闪屏</span>
+      </footer>
+    </main>
+
+    <section class="overlay hidden" id="introOverlay" role="dialog" aria-modal="true" aria-labelledby="introTitle">
+      <div class="intro-dialog">
+        <div class="intro-eyebrow"><span class="live-dot"></span> 一段可互动的午夜录音</div>
+        <div class="intro-emblem" aria-hidden="true"><span>13</span><i></i></div>
+        <h2 id="introTitle">十三楼<br /><em>没有住户</em></h2>
+        <p>凌晨两点十七分，电梯停在不存在的楼层。<br />门外有人用你的声音，轻轻敲了三下。</p>
+        <button class="start-button" id="startButton"><span>开始聆听</span><b>↗</b></button>
+        <div class="intro-foot"><span>互动恐怖短篇</span><span>约 5 分钟 · 多重结局</span></div>
+      </div>
+    </section>
+
+    <section class="overlay hidden" id="journalOverlay" role="dialog" aria-modal="true" aria-labelledby="journalTitle">
+      <div class="journal-dialog">
+        <div class="dialog-top">
+          <div><div class="chapter-label">随身录音机 · 自动保存</div><h2 id="journalTitle">线索记录</h2></div>
+          <button class="close-button" id="closeJournal" aria-label="关闭">×</button>
+        </div>
+        <div class="clue-list" id="clueList"></div>
+        <p class="journal-foot">录音里的空白，也许同样重要。</p>
+      </div>
+    </section>
+
+    <section class="overlay hidden" id="endingOverlay" role="dialog" aria-modal="true" aria-labelledby="endingTitle">
+      <div class="ending-dialog">
+        <div class="ending-stamp" id="endingStamp">END 01</div>
+        <div class="chapter-label">录音结束 · <span id="endingType">未归档</span></div>
+        <h2 id="endingTitle">雨停了</h2>
+        <p id="endingText"></p>
+        <div class="ending-record"><span>本次找到的线索</span><b id="endingClues">0 / 7</b></div>
+        <button class="start-button" id="restartButton"><span>重新进入这段录音</span><b>↻</b></button>
+        <a class="ending-back" href="../">回到星穹数独</a>
+      </div>
+    </section>
+
+    <script src="game.js"></script>
+  </body>
+</html>
