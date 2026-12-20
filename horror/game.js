@@ -156,7 +156,10 @@ const state = {
   scene: "lift",
   clues: new Set(),
   seenChoices: new Set(),
-  sound: false,
+  sound: true,
+  scares: true,
+  scareMoments: new Set(),
+  transitioning: false,
   started: false,
   audio: null
 };
@@ -174,7 +177,9 @@ const elements = {
   clueCount: document.getElementById("clueCount"),
   progress: document.getElementById("progressText"),
   clueList: document.getElementById("clueList"),
-  soundButton: document.getElementById("soundButton")
+  soundButton: document.getElementById("soundButton"),
+  scareButton: document.getElementById("scareButton"),
+  scareOverlay: document.getElementById("jumpscareOverlay")
 };
 
 function render() {
@@ -245,7 +250,29 @@ function moveTo(scene) {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
+function travel(scene, scareMoment) {
+  if (!state.scares || state.scareMoments.has(scareMoment)) {
+    moveTo(scene);
+    return;
+  }
+  state.scareMoments.add(scareMoment);
+  state.transitioning = true;
+  elements.scareOverlay.dataset.scare = scareMoment;
+  document.getElementById("scareMessage").textContent =
+    scareMoment === "elevator" ? "它一直站在你身后" : "门里面的东西醒了";
+  elements.scareOverlay.classList.remove("hidden");
+  elements.scareOverlay.classList.add("active");
+  playScareSound();
+  window.setTimeout(() => {
+    elements.scareOverlay.classList.remove("active");
+    elements.scareOverlay.classList.add("hidden");
+    state.transitioning = false;
+    moveTo(scene);
+  }, 720);
+}
+
 function choose(id) {
+  if (state.transitioning) return;
   if (id in CLUES) {
     addClue(id);
     return;
@@ -253,7 +280,7 @@ function choose(id) {
   state.seenChoices.add(id);
   switch (id) {
     case "openHall":
-      moveTo("hall");
+      travel("hall", "elevator");
       break;
     case "office":
       moveTo("office");
@@ -265,7 +292,7 @@ function choose(id) {
       moveTo("basement");
       break;
     case "gate":
-      moveTo("gate");
+      travel("gate", "door");
       break;
     case "returnHall":
       moveTo("hall");
@@ -357,27 +384,54 @@ function renderJournal() {
 function startAudio() {
   const AudioContext = window.AudioContext || window.webkitAudioContext;
   if (!AudioContext) {
+    state.sound = false;
+    elements.soundButton.classList.remove("on");
+    elements.soundButton.setAttribute("aria-label", "开启环境音");
     elements.soundButton.querySelector("span").textContent = "设备不支持";
     return;
   }
   const context = new AudioContext();
-  const gain = context.createGain();
+  const master = context.createGain();
+  master.gain.value = .36;
+  master.connect(context.destination);
   const filter = context.createBiquadFilter();
   filter.type = "lowpass";
-  filter.frequency.value = 140;
-  gain.gain.value = .022;
-  filter.connect(gain);
-  gain.connect(context.destination);
-  const oscillators = [46, 47.15].map((frequency, index) => {
+  filter.frequency.value = 185;
+  filter.Q.value = .7;
+  filter.connect(master);
+  const oscillators = [43.65, 46.25, 58.27, 87.31].map((frequency, index) => {
     const oscillator = context.createOscillator();
-    oscillator.type = index ? "sine" : "triangle";
+    const level = context.createGain();
+    oscillator.type = index < 2 ? "sine" : "triangle";
     oscillator.frequency.value = frequency;
-    oscillator.detune.value = index ? -5 : 2;
-    oscillator.connect(filter);
+    oscillator.detune.value = index % 2 ? -7 : 4;
+    level.gain.value = [0.18, 0.15, 0.045, 0.018][index];
+    oscillator.connect(level);
+    level.connect(filter);
     oscillator.start();
     return oscillator;
   });
-  state.audio = { context, gain, oscillators };
+  const noiseBuffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
+  const noiseData = noiseBuffer.getChannelData(0);
+  for (let i = 0; i < noiseData.length; i++) noiseData[i] = Math.random() * 2 - 1;
+  const noise = context.createBufferSource();
+  const noiseFilter = context.createBiquadFilter();
+  const noiseGain = context.createGain();
+  noise.buffer = noiseBuffer;
+  noise.loop = true;
+  noiseFilter.type = "lowpass";
+  noiseFilter.frequency.value = 170;
+  noiseGain.gain.value = .024;
+  noise.connect(noiseFilter);
+  noiseFilter.connect(noiseGain);
+  noiseGain.connect(master);
+  noise.start();
+  context.resume();
+  const heartbeatTimer = window.setInterval(playHeartbeat, 3600);
+  state.audio = { context, gain: master, oscillators, noise, heartbeatTimer };
+  elements.soundButton.classList.add("on");
+  elements.soundButton.setAttribute("aria-label", "关闭环境音");
+  elements.soundButton.querySelector("span").textContent = "声音开";
 }
 
 function stopAudio() {
@@ -386,9 +440,61 @@ function stopAudio() {
   audio.gain.gain.setTargetAtTime(0, audio.context.currentTime, .12);
   window.setTimeout(() => {
     audio.oscillators.forEach(oscillator => oscillator.stop());
+    audio.noise.stop();
     audio.context.close();
   }, 450);
+  window.clearInterval(audio.heartbeatTimer);
   state.audio = null;
+}
+
+function playHeartbeat() {
+  if (!state.sound || !state.audio) return;
+  const context = state.audio.context;
+  const start = context.currentTime;
+  [0, .13].forEach((offset, index) => {
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.value = index ? 42 : 53;
+    gain.gain.setValueAtTime(.0001, start + offset);
+    gain.gain.exponentialRampToValueAtTime(index ? .06 : .085, start + offset + .018);
+    gain.gain.exponentialRampToValueAtTime(.0001, start + offset + .16);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start(start + offset);
+    oscillator.stop(start + offset + .17);
+  });
+}
+
+function playScareSound() {
+  if (!state.sound || !state.audio) return;
+  const context = state.audio.context;
+  const now = context.currentTime;
+  const sweep = context.createOscillator();
+  const sweepGain = context.createGain();
+  sweep.type = "sawtooth";
+  sweep.frequency.setValueAtTime(118, now);
+  sweep.frequency.exponentialRampToValueAtTime(38, now + .48);
+  sweepGain.gain.setValueAtTime(.0001, now);
+  sweepGain.gain.exponentialRampToValueAtTime(.16, now + .035);
+  sweepGain.gain.exponentialRampToValueAtTime(.0001, now + .58);
+  sweep.connect(sweepGain);
+  sweepGain.connect(context.destination);
+  sweep.start(now);
+  sweep.stop(now + .6);
+
+  const shriek = context.createOscillator();
+  const shriekGain = context.createGain();
+  shriek.type = "triangle";
+  shriek.frequency.setValueAtTime(680, now);
+  shriek.frequency.exponentialRampToValueAtTime(174, now + .22);
+  shriekGain.gain.setValueAtTime(.0001, now);
+  shriekGain.gain.exponentialRampToValueAtTime(.055, now + .02);
+  shriekGain.gain.exponentialRampToValueAtTime(.0001, now + .25);
+  shriek.connect(shriekGain);
+  shriekGain.connect(context.destination);
+  shriek.start(now);
+  shriek.stop(now + .27);
 }
 
 function playTone(frequency, volume) {
@@ -409,6 +515,7 @@ function playTone(frequency, volume) {
 
 document.getElementById("startButton").addEventListener("click", () => {
   state.started = true;
+  if (state.sound) startAudio();
   document.getElementById("introOverlay").classList.add("hidden");
   render();
 });
@@ -437,10 +544,17 @@ document.getElementById("soundButton").addEventListener("click", () => {
   elements.soundButton.setAttribute("aria-label", state.sound ? "关闭环境音" : "开启环境音");
   elements.soundButton.querySelector("span").textContent = state.sound ? "声音开" : "声音关";
 });
+document.getElementById("scareButton").addEventListener("click", () => {
+  state.scares = !state.scares;
+  elements.scareButton.classList.toggle("off", !state.scares);
+  elements.scareButton.setAttribute("aria-label", state.scares ? "关闭突然惊吓" : "开启突然惊吓");
+  elements.scareButton.querySelector("span").textContent = state.scares ? "惊吓开" : "惊吓关";
+});
 document.getElementById("restartButton").addEventListener("click", () => {
   state.scene = "lift";
   state.clues.clear();
   state.seenChoices.clear();
+  state.scareMoments.clear();
   document.getElementById("endingOverlay").classList.add("hidden");
   document.getElementById("sceneArt").classList.remove("art-open", "art-rain");
   render();

@@ -15,7 +15,8 @@
       <header class="topbar">
         <a class="back-link" href="../" aria-label="返回星穹数独">← <span>星穹数独</span></a>
         <div class="chapter-mark"><span class="live-dot"></span> 夜班记录 <span class="record-time">02:17</span></div>
-        <button class="sound-toggle" id="soundButton" aria-label="开启环境音">♫<span>声音关</span></button>
+        <button class="sound-toggle on" id="soundButton" aria-label="关闭环境音">♫<span>声音开</span></button>
+        <button class="scare-toggle" id="scareButton" aria-label="关闭突然惊吓">⚡<span>惊吓开</span></button>
       </header>
 
       <section class="scene-card">
@@ -52,7 +53,7 @@
 
       <footer class="footer-row">
         <span class="progress-label"><i></i> 录音 <b id="progressText">1 / 5</b></span>
-        <span class="footer-note">建议戴上耳机 · 没有突然闪屏</span>
+        <span class="footer-note">含突然惊吓 · 可单独关闭</span>
       </footer>
     </main>
 
@@ -62,6 +63,7 @@
         <div class="intro-emblem" aria-hidden="true"><span>13</span><i></i></div>
         <h2 id="introTitle">十三楼<br /><em>没有住户</em></h2>
         <p>凌晨两点十七分，电梯停在不存在的楼层。<br />门外有人用你的声音，轻轻敲了三下。</p>
+        <div class="content-warning">⚠ 含突然惊吓与恐怖音效 · 不含频闪 · 游戏中可关闭</div>
         <button class="start-button" id="startButton"><span>开始聆听</span><b>↗</b></button>
         <div class="intro-foot"><span>互动恐怖短篇</span><span>约 5 分钟 · 多重结局</span></div>
       </div>
@@ -89,6 +91,15 @@
         <a class="ending-back" href="../">回到星穹数独</a>
       </div>
     </section>
+
+    <div class="jumpscare-overlay hidden" id="jumpscareOverlay" aria-hidden="true">
+      <div class="scare-static"></div>
+      <div class="scare-face" id="scareFace">
+        <i class="scare-eye left"></i><i class="scare-eye right"></i>
+        <b class="scare-mouth"></b>
+      </div>
+      <div class="scare-message" id="scareMessage">你身后有人</div>
+    </div>
 
     <script src="game.js"></script>
   </body>
