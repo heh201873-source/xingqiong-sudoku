@@ -1,0 +1,9 @@
+{
+  "name": "星穹数独",
+  "short_name": "星穹数独",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#07111f",
+  "theme_color": "#07111f",
+  "lang": "zh-CN"
+}

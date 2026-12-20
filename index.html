@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#07111f" />
+    <meta name="description" content="一款精美的移动端数独游戏" />
+    <title>星穹数独</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22><rect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%2307111f%22/><text x=%2232%22 y=%2245%22 text-anchor=%22middle%22 font-size=%2242%22 fill=%22%237ce8d4%22>✦</text></svg>" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <button class="icon-button" id="pauseButton" aria-label="暂停">Ⅱ</button>
+        <div class="brand">
+          <span class="brand-mark">✦</span>
+          <span>星穹数独</span>
+        </div>
+        <button class="icon-button" id="themeButton" aria-label="切换主题">☼</button>
+      </header>
+
+      <section class="game-meta">
+        <button class="difficulty" id="difficultyButton">
+          <span id="difficultyLabel">标准</span>
+          <span class="chevron">⌄</span>
+        </button>
+        <div class="timer" id="timer">00:00</div>
+        <div class="mistakes"><span>失误</span> <strong id="mistakes">0/3</strong></div>
+      </section>
+
+      <section class="board-wrap">
+        <div id="board" class="board" role="grid" aria-label="数独棋盘"></div>
+      </section>
+
+      <section class="tools">
+        <button class="tool-button" id="undoButton" aria-label="撤销">
+          <span class="tool-icon">↶</span><span>撤销</span>
+        </button>
+        <button class="tool-button" id="eraseButton" aria-label="擦除">
+          <span class="tool-icon">⌫</span><span>擦除</span>
+        </button>
+        <button class="tool-button" id="notesButton" aria-label="笔记">
+          <span class="tool-icon">✎</span><span>笔记</span>
+        </button>
+        <button class="tool-button" id="hintButton" aria-label="提示">
+          <span class="tool-icon hint-icon">◇</span><span>提示</span>
+        </button>
+      </section>
+
+      <section class="number-pad" id="numberPad" aria-label="数字键盘"></section>
+
+      <nav class="bottom-nav" aria-label="主菜单">
+        <button class="nav-item active" data-view="game"><span>▦</span><small>游戏</small></button>
+        <button class="nav-item" id="newGameButton"><span>＋</span><small>新局</small></button>
+        <button class="nav-item" id="statsButton"><span>⌁</span><small>统计</small></button>
+      </nav>
+    </main>
+
+    <div class="overlay hidden" id="pauseOverlay">
+      <div class="dialog">
+        <div class="pause-orb">Ⅱ</div>
+        <h2>游戏暂停</h2>
+        <p>休息一下，准备好再继续吧。</p>
+        <button class="primary-button" id="resumeButton">继续游戏</button>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="gameOverOverlay">
+      <div class="dialog">
+        <div class="pause-orb" id="gameOverIcon">✦</div>
+        <h2 id="gameOverTitle">挑战成功</h2>
+        <p id="gameOverText"></p>
+        <button class="primary-button" id="playAgainButton">再来一局</button>
+      </div>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
