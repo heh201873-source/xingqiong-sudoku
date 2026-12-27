@@ -25,12 +25,74 @@ let timerId = null;
 let history = [];
 let hintsLeft = 3;
 let paused = false;
+let soundEnabled = true;
+let audioContext = null;
+let cellFeedback = null;
+let feedbackTimer = null;
 
 const boardEl = document.getElementById("board");
 const numberPad = document.getElementById("numberPad");
 const timerEl = document.getElementById("timer");
 const mistakesEl = document.getElementById("mistakes");
 const notesButton = document.getElementById("notesButton");
+const soundButton = document.getElementById("soundButton");
+
+const soundPatterns = {
+  select: [540],
+  note: [620, 780],
+  correct: [660, 880],
+  wrong: [220, 165],
+  erase: [390],
+  undo: [460, 350],
+  hint: [660, 880, 1100],
+  pause: [440, 330],
+  win: [523, 659, 784, 1047]
+};
+
+function playSound(type) {
+  if (!soundEnabled) return;
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return;
+  if (!audioContext) audioContext = new AudioContextClass();
+
+  const play = () => {
+    soundPatterns[type].forEach((frequency, index) => {
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      const startAt = audioContext.currentTime + index * 0.075;
+      oscillator.type = type === "wrong" ? "triangle" : "sine";
+      oscillator.frequency.setValueAtTime(frequency, startAt);
+      gain.gain.setValueAtTime(0.0001, startAt);
+      gain.gain.exponentialRampToValueAtTime(type === "win" ? 0.11 : 0.065, startAt + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.16);
+      oscillator.connect(gain);
+      gain.connect(audioContext.destination);
+      oscillator.start(startAt);
+      oscillator.stop(startAt + 0.17);
+    });
+  };
+
+  if (audioContext.state === "suspended") {
+    audioContext.resume().then(play).catch(error => {
+      console.warn("无法播放游戏音效：", error);
+    });
+  } else {
+    play();
+  }
+}
+
+function vibrate(pattern) {
+  if ("vibrate" in navigator) navigator.vibrate(pattern);
+}
+
+function showCellFeedback(row, col, type) {
+  cellFeedback = { row, col, type };
+  clearTimeout(feedbackTimer);
+  feedbackTimer = window.setTimeout(() => {
+    cellFeedback = null;
+    renderBoard();
+  }, 500);
+}
 
 function cloneGrid(grid) {
   return grid.map(row => [...row]);
@@ -131,6 +193,8 @@ function createPuzzle() {
 }
 
 function initGame() {
+  clearTimeout(feedbackTimer);
+  cellFeedback = null;
   createPuzzle();
   board = cloneGrid(puzzle);
   givens = puzzle.map(row => row.map(value => value !== 0));
@@ -140,6 +204,7 @@ function initGame() {
   selected = null;
   mistakes = 0;
   elapsed = 0;
+  timerEl.textContent = "00:00";
   hintsLeft = 3;
   history = [];
   notesMode = false;
@@ -166,6 +231,9 @@ function renderBoard() {
       cell.setAttribute("aria-label", `第${row + 1}行，第${col + 1}列`);
 
       if (givens[row][col]) cell.classList.add("given");
+      if (cellFeedback && cellFeedback.row === row && cellFeedback.col === col) {
+        cell.classList.add(`feedback-${cellFeedback.type}`);
+      }
       if (selected) {
         if (selected.row === row && selected.col === col) cell.classList.add("selected");
         else if (selected.row === row || selected.col === col ||
@@ -195,12 +263,14 @@ function renderBoard() {
       boardEl.appendChild(cell);
     }
   }
+  updateProgress();
 }
 
 function selectCell(row, col) {
   if (paused) return;
   selected = { row, col };
   renderBoard();
+  playSound("select");
 }
 
 function pushHistory() {
@@ -222,29 +292,32 @@ function enterNumber(num) {
     if (board[row][col]) board[row][col] = 0;
     if (notes[row][col].has(num)) notes[row][col].delete(num);
     else notes[row][col].add(num);
+    showCellFeedback(row, col, "note");
+    playSound("note");
   } else {
     board[row][col] = num;
     notes[row][col].clear();
     if (num !== solution[row][col]) {
       mistakes++;
       updateMistakes();
-      markError(row, col);
+      showCellFeedback(row, col, "error");
+      playSound("wrong");
+      vibrate([25, 35, 25]);
       if (mistakes >= 3) {
+        renderBoard();
+        renderNumberPad();
         window.setTimeout(() => endGame(false), 300);
         return;
       }
-    } else if (isComplete()) {
-      window.setTimeout(() => endGame(true), 180);
+    } else {
+      showCellFeedback(row, col, "correct");
+      playSound("correct");
+      vibrate(16);
+      if (isComplete()) window.setTimeout(() => endGame(true), 180);
     }
   }
   renderBoard();
   renderNumberPad();
-}
-
-function markError(row, col) {
-  renderBoard();
-  const cell = boardEl.querySelector(`[data-row="${row}"][data-col="${col}"]`);
-  if (cell) cell.classList.add("error");
 }
 
 function erase() {
@@ -256,6 +329,7 @@ function erase() {
   notes[row][col].clear();
   renderBoard();
   renderNumberPad();
+  playSound("erase");
 }
 
 function undo() {
@@ -267,6 +341,7 @@ function undo() {
   updateMistakes();
   renderBoard();
   renderNumberPad();
+  playSound("undo");
 }
 
 function useHint() {
@@ -291,9 +366,12 @@ function useHint() {
   notes[row][col].clear();
   selected = { row, col };
   hintsLeft--;
+  showCellFeedback(row, col, "hint");
   document.getElementById("hintButton").classList.toggle("used", hintsLeft === 0);
   renderBoard();
   renderNumberPad();
+  playSound("hint");
+  vibrate(20);
   if (isComplete()) window.setTimeout(() => endGame(true), 180);
 }
 
@@ -324,6 +402,18 @@ function updateMistakes() {
   mistakesEl.textContent = `${mistakes}/3`;
 }
 
+function updateProgress() {
+  let filled = 0;
+  for (let row = 0; row < 9; row++) {
+    for (let col = 0; col < 9; col++) {
+      if (board[row][col] === solution[row][col]) filled++;
+    }
+  }
+  document.getElementById("progressText").textContent = `${filled}/81`;
+  document.querySelector(".progress-track").setAttribute("aria-valuenow", filled);
+  document.getElementById("progressFill").style.width = `${(filled / 81) * 100}%`;
+}
+
 function startTimer() {
   if (timerId) clearInterval(timerId);
   timerId = setInterval(() => {
@@ -338,6 +428,10 @@ function startTimer() {
 
 function endGame(won) {
   clearInterval(timerId);
+  if (won) {
+    playSound("win");
+    vibrate([25, 40, 25, 40, 80]);
+  }
   document.getElementById("gameOverIcon").textContent = won ? "✦" : "×";
   document.getElementById("gameOverTitle").textContent = won ? "挑战成功" : "再试一次";
   document.getElementById("gameOverText").textContent = won
@@ -351,6 +445,7 @@ document.getElementById("eraseButton").addEventListener("click", erase);
 notesButton.addEventListener("click", () => {
   notesMode = !notesMode;
   notesButton.classList.toggle("active", notesMode);
+  playSound("note");
 });
 document.getElementById("hintButton").addEventListener("click", useHint);
 document.getElementById("newGameButton").addEventListener("click", initGame);
@@ -363,14 +458,24 @@ document.getElementById("difficultyButton").addEventListener("click", () => {
 document.getElementById("themeButton").addEventListener("click", () => {
   document.body.classList.toggle("light");
 });
+soundButton.addEventListener("click", () => {
+  soundEnabled = !soundEnabled;
+  soundButton.textContent = soundEnabled ? "♫" : "♪";
+  soundButton.setAttribute("aria-label", soundEnabled ? "关闭音效" : "开启音效");
+  soundButton.title = soundEnabled ? "关闭音效" : "开启音效";
+  if (soundEnabled) playSound("select");
+});
 
 document.getElementById("pauseButton").addEventListener("click", () => {
+  if (paused) return;
   paused = true;
   document.getElementById("pauseOverlay").classList.remove("hidden");
+  playSound("pause");
 });
 document.getElementById("resumeButton").addEventListener("click", () => {
   paused = false;
   document.getElementById("pauseOverlay").classList.add("hidden");
+  playSound("select");
 });
 
 document.addEventListener("keydown", event => {
@@ -388,6 +493,7 @@ document.addEventListener("keydown", event => {
     selected.row = (selected.row + dr + 9) % 9;
     selected.col = (selected.col + dc + 9) % 9;
     renderBoard();
+    playSound("select");
   }
 });
 

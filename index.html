@@ -18,6 +18,7 @@
           <span class="brand-mark">✦</span>
           <span>星穹数独</span>
         </div>
+        <button class="icon-button sound-button" id="soundButton" aria-label="关闭音效" title="关闭音效">♫</button>
         <button class="icon-button" id="themeButton" aria-label="切换主题">☼</button>
       </header>
 
@@ -32,6 +33,13 @@
 
       <section class="board-wrap">
         <div id="board" class="board" role="grid" aria-label="数独棋盘"></div>
+        <div class="progress-row">
+          <span>星图点亮</span>
+          <div class="progress-track" role="progressbar" aria-label="星图点亮进度" aria-valuemin="0" aria-valuemax="81" aria-valuenow="0">
+            <span id="progressFill"></span>
+          </div>
+          <strong id="progressText">0/81</strong>
+        </div>
       </section>
 
       <section class="tools">
