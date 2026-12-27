@@ -29,6 +29,9 @@ let soundEnabled = true;
 let audioContext = null;
 let cellFeedback = null;
 let feedbackTimer = null;
+let ambientTimer = null;
+let ambientGain = null;
+let ambientNodes = [];
 
 const boardEl = document.getElementById("board");
 const numberPad = document.getElementById("numberPad");
@@ -49,24 +52,100 @@ const soundPatterns = {
   win: [523, 659, 784, 1047]
 };
 
+function ensureAudio() {
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return null;
+  if (!audioContext) audioContext = new AudioContextClass();
+  if (audioContext.state === "suspended") {
+    audioContext.resume().catch(error => {
+      console.warn("无法开启游戏音频：", error);
+    });
+  }
+  return audioContext;
+}
+
+function playAmbientNote() {
+  if (!soundEnabled || !audioContext) return;
+  const notes = [261.63, 329.63, 392, 493.88, 392, 329.63];
+  const noteIndex = Math.floor(elapsed / 3) % notes.length;
+  const oscillator = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+  const startAt = audioContext.currentTime;
+  oscillator.type = "sine";
+  oscillator.frequency.setValueAtTime(notes[noteIndex], startAt);
+  gain.gain.setValueAtTime(0.0001, startAt);
+  gain.gain.exponentialRampToValueAtTime(0.075, startAt + 0.18);
+  gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 2.8);
+  oscillator.connect(gain);
+  gain.connect(ambientGain || audioContext.destination);
+  oscillator.start(startAt);
+  oscillator.stop(startAt + 2.85);
+}
+
+function startAmbient() {
+  if (!soundEnabled) return;
+  const context = ensureAudio();
+  if (!context || ambientTimer) return;
+
+  ambientGain = context.createGain();
+  ambientGain.gain.setValueAtTime(0.0001, context.currentTime);
+  ambientGain.gain.exponentialRampToValueAtTime(0.085, context.currentTime + 1.2);
+  ambientGain.connect(context.destination);
+
+  [130.81, 196, 261.63].forEach((frequency, index) => {
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = index === 0 ? "triangle" : "sine";
+    oscillator.frequency.value = frequency;
+    oscillator.detune.value = index * 3 - 3;
+    gain.gain.value = index === 0 ? 0.055 : 0.025;
+    oscillator.connect(gain);
+    gain.connect(ambientGain);
+    oscillator.start();
+    ambientNodes.push({ oscillator, gain });
+  });
+
+  playAmbientNote();
+  ambientTimer = window.setInterval(playAmbientNote, 3000);
+}
+
+function stopAmbient() {
+  if (ambientTimer) {
+    clearInterval(ambientTimer);
+    ambientTimer = null;
+  }
+  if (ambientGain && audioContext) {
+    const now = audioContext.currentTime;
+    ambientGain.gain.cancelScheduledValues(now);
+    ambientGain.gain.setValueAtTime(Math.max(ambientGain.gain.value, 0.0001), now);
+    ambientGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
+  }
+  ambientNodes.forEach(({ oscillator }) => {
+    try { oscillator.stop(audioContext ? audioContext.currentTime + 0.25 : undefined); } catch (_) {}
+  });
+  ambientNodes = [];
+  ambientGain = null;
+}
+
 function playSound(type) {
   if (!soundEnabled) return;
-  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-  if (!AudioContextClass) return;
-  if (!audioContext) audioContext = new AudioContextClass();
+  const context = ensureAudio();
+  if (!context) return;
+  startAmbient();
 
   const play = () => {
     soundPatterns[type].forEach((frequency, index) => {
-      const oscillator = audioContext.createOscillator();
-      const gain = audioContext.createGain();
-      const startAt = audioContext.currentTime + index * 0.075;
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      const startAt = context.currentTime + index * 0.075;
       oscillator.type = type === "wrong" ? "triangle" : "sine";
       oscillator.frequency.setValueAtTime(frequency, startAt);
       gain.gain.setValueAtTime(0.0001, startAt);
-      gain.gain.exponentialRampToValueAtTime(type === "win" ? 0.11 : 0.065, startAt + 0.015);
+      const volume = type === "win" ? 0.18 : type === "wrong" ? 0.14 : 0.11;
+      gain.gain.exponentialRampToValueAtTime(volume, startAt + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.16);
       oscillator.connect(gain);
-      gain.connect(audioContext.destination);
+      gain.connect(context.destination);
       oscillator.start(startAt);
       oscillator.stop(startAt + 0.17);
     });
@@ -463,8 +542,16 @@ soundButton.addEventListener("click", () => {
   soundButton.textContent = soundEnabled ? "♫" : "♪";
   soundButton.setAttribute("aria-label", soundEnabled ? "关闭音效" : "开启音效");
   soundButton.title = soundEnabled ? "关闭音效" : "开启音效";
-  if (soundEnabled) playSound("select");
+  if (soundEnabled) {
+    playSound("select");
+  } else {
+    stopAmbient();
+  }
 });
+
+document.addEventListener("pointerdown", () => {
+  if (soundEnabled) startAmbient();
+}, { once: true });
 
 document.getElementById("pauseButton").addEventListener("click", () => {
   if (paused) return;
